@@ -1,16 +1,17 @@
 import json
 import os
 from crypto.aes_utils import encrypt, decrypt
+from vault.signature_format import empty_vault
 
 VAULT_PATH = "data/vault.json"
 
 def load_vault(path=VAULT_PATH):
     if not os.path.exists(path):
-        return {"encrypted_vault": None, "signature": None}
+        return empty_vault()
     with open(path, "r") as f:
         content = f.read().strip()
     if not content:
-        return {"encrypted_vault": None, "signature": None}
+        return empty_vault()
     return json.loads(content)
 
 def save_vault(vault, path=VAULT_PATH):
