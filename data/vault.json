@@ -4,5 +4,9 @@
     "ciphertext": "Hph4twAJN5e14F7zYig+LuTp+sXCebLGp+VoHvhMw+mizTJy2ZcPBHjTiW8WV0xDRcY5dnE47fCNqPi922f6ztBrEfbUSQNFiluD+33i",
     "tag": "TiNqNFpQeLyDbXyy/BcV8g=="
   },
-  "signature": null
+  "signature": {
+    "algorithm": "ElGamal",
+    "r": "2163274487",
+    "s": "2621204372"
+  }
 }

@@ -6,12 +6,15 @@ Uses Diffie-Hellman shared params
 
 import json
 import os
+import secrets
 import sys
+from math import gcd
 
 # add parent to path for imports
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from crypto.diffie_hellman import load_shared_params
+from crypto.math_utils import mod_inverse
 
 
 def generate_elgamal_keypair(username):
@@ -48,6 +51,58 @@ def generate_elgamal_keypair(username):
     }
     
     return public_key, private_key
+
+
+def _hash_to_int(message_hash):
+    if isinstance(message_hash, bytes):
+        return int.from_bytes(message_hash, "big")
+    return int(message_hash)
+
+
+def sign(message_hash, private_key):
+    """
+    Sign a SHA-256 hash using ElGamal digital signatures.
+    """
+    p = private_key["p"]
+    a = private_key["a"]
+    config_p, alpha = load_shared_params()
+
+    if p != config_p:
+        raise ValueError("Private key parameters do not match config parameters.")
+
+    h = _hash_to_int(message_hash) % (p - 1)
+
+    while True:
+        k = secrets.randbelow(p - 3) + 2
+        if gcd(k, p - 1) == 1:
+            break
+
+    r = pow(alpha, k, p)
+    k_inverse = mod_inverse(k, p - 1)
+    s = ((h - a * r) * k_inverse) % (p - 1)
+
+    return r, s
+
+
+def verify(message_hash, signature, public_key):
+    """
+    Verify an ElGamal digital signature over a SHA-256 hash.
+    """
+    p = public_key["p"]
+    alpha = public_key["alpha"]
+    beta = public_key["beta"]
+    r, s = signature
+
+    if not (0 < r < p):
+        return False
+    if not (0 <= s < p - 1):
+        return False
+
+    h = _hash_to_int(message_hash) % (p - 1)
+    left = (pow(beta, r, p) * pow(r, s, p)) % p
+    right = pow(alpha, h, p)
+
+    return left == right
 
 
 def save_private_key(private_key, username):
