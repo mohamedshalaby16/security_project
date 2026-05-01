@@ -1,9 +1,24 @@
+import json
+import os
+
 from crypto import elgamal
 from vault.signature_format import (
     build_signature,
     hash_signed_vault_payload,
     read_signature,
 )
+
+
+PRIVATE_KEY_DIR = "vault"
+PUBLIC_KEY_DIR = "export"
+
+
+def _private_key_path(username):
+    return os.path.join(PRIVATE_KEY_DIR, f"{username}_private.key")
+
+
+def _public_key_path(username):
+    return os.path.join(PUBLIC_KEY_DIR, f"{username}_public.key")
 
 
 def _require_elgamal_function(function_name):
@@ -30,3 +45,55 @@ def verify_vault(vault, public_key):
     payload_hash = hash_signed_vault_payload(vault)
     signature = read_signature(vault)
     return verify(payload_hash, signature, public_key)
+
+
+def load_private_key(username):
+    path = _private_key_path(username)
+    with open(path, "r") as f:
+        return json.load(f)
+
+
+def load_public_key(username):
+    path = _public_key_path(username)
+    with open(path, "r") as f:
+        return json.load(f)
+
+
+def initialize_signature_keys(username):
+    return elgamal.initialize_user(username)
+
+
+def sign_vault_for_user(vault, username):
+    private_key = load_private_key(username)
+    return sign_vault(vault, private_key)
+
+
+def verify_vault_for_user(vault, username):
+    if vault.get("encrypted_vault") is None:
+        return True
+
+    try:
+        public_key = load_public_key(username)
+        return verify_vault(vault, public_key)
+    except (KeyError, TypeError, ValueError, FileNotFoundError):
+        return False
+
+
+def require_valid_vault_signature(vault, username):
+    if not verify_vault_for_user(vault, username):
+        raise ValueError("Vault signature verification failed. The vault may be tampered with.")
+
+    return True
+
+
+def sign_vault_file(path, username):
+    with open(path, "r") as f:
+        content = f.read().strip()
+
+    vault = json.loads(content) if content else {"encrypted_vault": None, "signature": None}
+    signed_vault = sign_vault_for_user(vault, username)
+
+    with open(path, "w") as f:
+        json.dump(signed_vault, f, indent=2)
+
+    return signed_vault
