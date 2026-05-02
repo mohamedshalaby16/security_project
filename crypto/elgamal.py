@@ -29,9 +29,7 @@ def generate_elgamal_keypair(username):
     p, alpha = load_shared_params()
     
     # generate private key a (random number)
-    from crypto.diffie_hellman import is_prime
-    import random
-    a = random.randrange(2, p - 1)
+    a = secrets.randbelow(p - 3) + 2
     
     # compute public key beta = alpha^a mod p
     beta = pow(alpha, a, p)

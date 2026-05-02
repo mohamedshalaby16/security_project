@@ -1,1 +1,8 @@
 .claude/
+__pycache__/
+*.pyc
+export/*_dh_public.json
+vault/*_dh_private.key
+export/vault_export.json
+vault/*_private.key
+data/vault.json

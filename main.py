@@ -11,6 +11,12 @@ from vault.signature_manager import (
     verify_vault_for_user
 )
 from vault.vault_manager import load_vault
+from export.export_manager import (
+    cleanup_transfer_files,
+    create_receive_session,
+    export_vault,
+    import_vault
+)
 
 def main():
     print("=== Secure Password Manager ===")
@@ -24,7 +30,10 @@ def main():
         print("6. Verify vault signature")
         print("7. Sign current vault")
         print("8. Initialize signature keys")
-        print("9. Exit")
+        print("9. Create receive session")
+        print("10. Export vault securely")
+        print("11. Import vault securely")
+        print("12. Exit")
 
         choice = input("\nChoice: ").strip()
 
@@ -90,6 +99,35 @@ def main():
                 initialize_signature_keys(owner)
 
             elif choice == "9":
+                receiver = input("Receiver username: ").strip()
+                public_path, private_path = create_receive_session(receiver)
+                print(f"Receive session public file: {public_path}")
+                print(f"Receive session private key: {private_path}")
+
+            elif choice == "10":
+                sender = input("Sender username: ").strip() or "alice"
+                receiver = input("Receiver username: ").strip()
+                master = input("Sender master password: ")
+                output_path = input("Export output path [export/vault_export.json]: ").strip()
+                output_path = output_path or "export/vault_export.json"
+                export_vault(sender, receiver, master, output_path)
+                print(f"Vault exported securely to: {output_path}")
+
+            elif choice == "11":
+                receiver = input("Receiver username: ").strip()
+                master = input("Receiver master password: ")
+                input_path = input("Export input path [export/vault_export.json]: ").strip()
+                input_path = input_path or "export/vault_export.json"
+                imported_count = import_vault(receiver, master, input_path)
+                print(f"Imported {imported_count} credential(s) into {receiver}'s vault.")
+
+            elif choice == "12":
+                owner = input("Clean temporary transfer files for username (blank to skip): ").strip()
+                removed = cleanup_transfer_files(owner) if owner else cleanup_transfer_files(username=None)
+                if removed:
+                    print("Removed temporary transfer files:")
+                    for path in removed:
+                        print(f"  {path}")
                 print("Goodbye!")
                 break
 

@@ -6,6 +6,7 @@ Used for key exchange between users
 import random
 import json
 import os
+import secrets
 
 
 __all__ = ["load_shared_params", "generate_dh_keypair", "compute_shared_secret", "is_prime", "generate_prime", "find_primitive_root"]
@@ -109,7 +110,7 @@ def generate_dh_keypair():
     """
     p, alpha = load_shared_params()
     
-    private_key = random.randrange(2, p - 1)
+    private_key = secrets.randbelow(p - 3) + 2
     public_key = pow(alpha, private_key, p)
     
     return public_key, private_key

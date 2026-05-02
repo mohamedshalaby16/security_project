@@ -1,12 +1,4 @@
 {
-  "encrypted_vault": {
-    "nonce": "QFbWPgwnB86qwe62eEXD1w==",
-    "ciphertext": "Hph4twAJN5e14F7zYig+LuTp+sXCebLGp+VoHvhMw+mizTJy2ZcPBHjTiW8WV0xDRcY5dnE47fCNqPi922f6ztBrEfbUSQNFiluD+33i",
-    "tag": "TiNqNFpQeLyDbXyy/BcV8g=="
-  },
-  "signature": {
-    "algorithm": "ElGamal",
-    "r": "2163274487",
-    "s": "2621204372"
-  }
+  "encrypted_vault": null,
+  "signature": null
 }
