@@ -14,6 +14,8 @@ from math import gcd
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from crypto.diffie_hellman import load_shared_params
+from crypto.aes_utils import decrypt, encrypt
+from crypto.hash_utils import derive_key
 from crypto.math_utils import mod_inverse
 
 
@@ -103,7 +105,28 @@ def verify(message_hash, signature, public_key):
     return left == right
 
 
-def save_private_key(private_key, username):
+def protect_private_key(private_key, master_password):
+    plaintext = json.dumps(private_key, sort_keys=True).encode()
+    return {
+        "format": "encrypted_elgamal_private_key",
+        "algorithm": "AES-256-GCM",
+        "encrypted_private_key": encrypt(plaintext, derive_key(master_password)),
+    }
+
+
+def unprotect_private_key(key_file_data, master_password=None):
+    if key_file_data.get("format") != "encrypted_elgamal_private_key":
+        # Backward compatibility for older local plaintext key files.
+        return key_file_data
+
+    if master_password is None:
+        raise ValueError("Master password is required to unlock the private key.")
+
+    plaintext = decrypt(key_file_data["encrypted_private_key"], derive_key(master_password))
+    return json.loads(plaintext.decode())
+
+
+def save_private_key(private_key, username, master_password=None):
     """
     save private key locally (protected)
     stored in vault folder
@@ -113,8 +136,14 @@ def save_private_key(private_key, username):
     
     key_path = os.path.join(key_dir, f"{username}_private.key")
     
+    key_file_data = (
+        protect_private_key(private_key, master_password)
+        if master_password is not None
+        else private_key
+    )
+
     with open(key_path, "w") as f:
-        json.dump(private_key, f)
+        json.dump(key_file_data, f, indent=2)
     
     return key_path
 
@@ -135,7 +164,7 @@ def export_public_key(public_key, username):
     return key_path
 
 
-def initialize_user(username):
+def initialize_user(username, master_password=None):
     """
     main function - initialize user with ElGamal keys
     generates key pair, saves private key, exports public key
@@ -146,7 +175,7 @@ def initialize_user(username):
     public_key, private_key = generate_elgamal_keypair(username)
     
     # save private key (protected)
-    private_path = save_private_key(private_key, username)
+    private_path = save_private_key(private_key, username, master_password)
     print(f"  Private key saved to: {private_path}")
     
     # export public key (for sharing)
