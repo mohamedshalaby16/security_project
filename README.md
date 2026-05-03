@@ -23,6 +23,12 @@ Start the interactive CLI:
 python main.py
 ```
 
+Or open the simple desktop UI:
+
+```bash
+python ui.py
+```
+
 The CLI supports:
 
 - Add credential
