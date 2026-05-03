@@ -5,6 +5,9 @@ from vault.signature_format import empty_vault
 
 VAULT_PATH = "data/vault.json"
 
+def user_vault_path(owner):
+    return os.path.join("data", "users", owner, "vault.json")
+
 def load_vault(path=VAULT_PATH):
     if not os.path.exists(path):
         return empty_vault()
@@ -15,6 +18,9 @@ def load_vault(path=VAULT_PATH):
     return json.loads(content)
 
 def save_vault(vault, path=VAULT_PATH):
+    directory = os.path.dirname(path)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
     with open(path, "w") as f:
         json.dump(vault, f, indent=2)
 

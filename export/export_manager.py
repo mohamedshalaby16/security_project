@@ -19,6 +19,7 @@ from vault.signature_manager import (
     sign_vault_for_user,
 )
 from vault.vault_manager import get_credentials, load_vault, save_vault, set_credentials
+from vault.vault_manager import user_vault_path
 
 
 EXPORT_DIR = "export"  #public export files go in export/
@@ -94,7 +95,7 @@ def derive_session_key(shared_secret):
 #DH btdene rakam , bs AES mhtag 32 byte key
 
 
-def create_receive_session(receiver):
+def create_receive_session(receiver, receiver_master_password=None):
     """
     Generate and sign a receiver DH public key for a future vault import.
 
@@ -113,7 +114,10 @@ def create_receive_session(receiver):
         "alpha": alpha,
         "dh_public_key": dh_public_key,
     }
-    public_session["signature"] = _sign_data(public_session, load_private_key(receiver))
+    public_session["signature"] = _sign_data(
+        public_session,
+        load_private_key(receiver, receiver_master_password),
+    )
     #b3ml sign lel public session b BOB's ElGamal private key
 
     private_session = {
@@ -160,12 +164,13 @@ def export_vault(  #create secure export package
     receiver,
     sender_master_password,
     output_path=DEFAULT_EXPORT_PATH,
-    sender_vault_path="data/vault.json",
+    sender_vault_path=None,
 ):
     """
     Export sender's vault as an encrypted and signed transfer package.
     """
     _ensure_directory(EXPORT_DIR)
+    sender_vault_path = sender_vault_path or user_vault_path(sender)
 
     vault = load_vault(sender_vault_path)
     require_valid_vault_signature(vault, sender)
@@ -194,7 +199,8 @@ def export_vault(  #create secure export package
         "alpha": receiver_session["alpha"],
         "dh_public_key": sender_dh_public,
     }
-    sender_dh_signature = _sign_data(sender_dh, load_private_key(sender))
+    sender_private_key = load_private_key(sender, sender_master_password)
+    sender_dh_signature = _sign_data(sender_dh, sender_private_key)
 
     payload_to_sign = {
         "sender": sender,
@@ -208,7 +214,7 @@ def export_vault(  #create secure export package
         },
         "encrypted_payload": encrypted_payload,
     }
-    payload_signature = _sign_data(payload_to_sign, load_private_key(sender))
+    payload_signature = _sign_data(payload_to_sign, sender_private_key)
 
     package = {
         "protocol": "SecureVaultExport-v1",
@@ -244,11 +250,13 @@ def import_vault(
     receiver,
     receiver_master_password,
     input_path=DEFAULT_EXPORT_PATH,
-    receiver_vault_path="data/vault.json",
+    receiver_vault_path=None,
 ):
     """
     Verify, decrypt, re-encrypt, and sign an imported vault for receiver.
     """
+    receiver_vault_path = receiver_vault_path or user_vault_path(receiver)
+
     with open(input_path, "r") as f:
         package = json.load(f)
 
@@ -311,7 +319,7 @@ def import_vault(
 
     receiver_key = derive_key(receiver_master_password)
     vault = set_credentials({"encrypted_vault": None, "signature": None}, receiver_key, credentials)
-    vault = sign_vault_for_user(vault, receiver)
+    vault = sign_vault_for_user(vault, receiver, receiver_master_password)
     save_vault(vault, receiver_vault_path)
     cleanup_transfer_files(receiver, input_path)
 

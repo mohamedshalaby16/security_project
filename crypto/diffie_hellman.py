@@ -3,7 +3,6 @@ Diffie-Hellman Key Exchange
 Used for key exchange between users
 """
 
-import random
 import json
 import os
 import secrets
@@ -27,7 +26,7 @@ def is_prime(n, k=10):
         d //= 2
     
     for _ in range(k):
-        a = random.randrange(2, n - 1)
+        a = secrets.randbelow(n - 3) + 2
         x = pow(a, d, n)
         
         if x == 1 or x == n - 1:
@@ -46,7 +45,7 @@ def is_prime(n, k=10):
 def generate_prime(bits=256):
     """generate random prime"""
     while True:
-        p = random.getrandbits(bits)
+        p = secrets.randbits(bits)
         p |= (1 << bits - 1) | 1
         
         if is_prime(p):
@@ -62,7 +61,6 @@ def find_primitive_root(p):
     n = p - 1
     d = 2
     while d * d <= n:
-        print(f"Checking factor: {d} for p-1: {n}")
         if n % d == 0:
             factors.append(d)
             while n % d == 0:
@@ -94,7 +92,7 @@ def load_shared_params(config_path="config.json"):
                     return config["p"], config["alpha"]
     
     # generate new params
-    p = generate_prime(32)
+    p = generate_prime(256)
     alpha = find_primitive_root(p)
     
     with open(config_path, "w") as f:

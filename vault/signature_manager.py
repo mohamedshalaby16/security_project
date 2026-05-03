@@ -47,10 +47,11 @@ def verify_vault(vault, public_key):
     return verify(payload_hash, signature, public_key)
 
 
-def load_private_key(username):
+def load_private_key(username, master_password=None):
     path = _private_key_path(username)
     with open(path, "r") as f:
-        return json.load(f)
+        key_file_data = json.load(f)
+    return elgamal.unprotect_private_key(key_file_data, master_password)
 
 
 def load_public_key(username):
@@ -59,12 +60,12 @@ def load_public_key(username):
         return json.load(f)
 
 
-def initialize_signature_keys(username):
-    return elgamal.initialize_user(username)
+def initialize_signature_keys(username, master_password=None):
+    return elgamal.initialize_user(username, master_password)
 
 
-def sign_vault_for_user(vault, username):
-    private_key = load_private_key(username)
+def sign_vault_for_user(vault, username, master_password=None):
+    private_key = load_private_key(username, master_password)
     return sign_vault(vault, private_key)
 
 
@@ -86,12 +87,12 @@ def require_valid_vault_signature(vault, username):
     return True
 
 
-def sign_vault_file(path, username):
+def sign_vault_file(path, username, master_password=None):
     with open(path, "r") as f:
         content = f.read().strip()
 
     vault = json.loads(content) if content else {"encrypted_vault": None, "signature": None}
-    signed_vault = sign_vault_for_user(vault, username)
+    signed_vault = sign_vault_for_user(vault, username, master_password)
 
     with open(path, "w") as f:
         json.dump(signed_vault, f, indent=2)

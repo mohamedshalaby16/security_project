@@ -10,7 +10,7 @@ from vault.signature_manager import (
     sign_vault_file,
     verify_vault_for_user
 )
-from vault.vault_manager import load_vault
+from vault.vault_manager import load_vault, user_vault_path
 from export.export_manager import (
     cleanup_transfer_files,
     create_receive_session,
@@ -83,7 +83,7 @@ def main():
 
             elif choice == "6":
                 owner = input("Owner username: ").strip() or "alice"
-                vault = load_vault()
+                vault = load_vault(user_vault_path(owner))
                 if verify_vault_for_user(vault, owner):
                     print("Vault signature is valid.")
                 else:
@@ -91,16 +91,19 @@ def main():
 
             elif choice == "7":
                 owner = input("Owner username: ").strip() or "alice"
-                sign_vault_file("data/vault.json", owner)
+                master = input("Master password: ")
+                sign_vault_file(user_vault_path(owner), owner, master)
                 print("Vault signed successfully.")
 
             elif choice == "8":
                 owner = input("Owner username: ").strip() or "alice"
-                initialize_signature_keys(owner)
+                master = input("Master password: ")
+                initialize_signature_keys(owner, master)
 
             elif choice == "9":
                 receiver = input("Receiver username: ").strip()
-                public_path, private_path = create_receive_session(receiver)
+                master = input("Receiver master password: ")
+                public_path, private_path = create_receive_session(receiver, master)
                 print(f"Receive session public file: {public_path}")
                 print(f"Receive session private key: {private_path}")
 
