@@ -6,3 +6,4 @@ vault/*_dh_private.key
 export/vault_export.json
 vault/*_private.key
 data/vault.json
+data/users/

@@ -1,110 +1,238 @@
-**Team Task Distribution — Secure Password Manager Project (Part 1)**
+# Secure Password Manager
 
-## 1. Mohamed Khaled & Mostafa Samir — Security & Protocol Team (Modules 3 & 4)
+Part 1 of the CMPS426 Security Course Project.
 
-### Responsibilities:
+This project is a command-line password manager that stores encrypted credentials, signs vault contents with ElGamal digital signatures, verifies vault integrity before access, and supports secure export/import between users using a signed Diffie-Hellman key exchange.
 
-#### 🔹 Module 3: Digital Signatures Integration
+## Requirements
 
-* Compute SHA-256 hash of vault contents.
-* Integrate ElGamal signature functions for signing the vault after any modification.
-* Verify digital signature before allowing vault access.
-* Handle invalid signature cases (tampering detection and user alert).
-* Define and standardize the signed data format (encrypted vault structure).
+- Python 3.10+
+- PyCryptodome for AES-GCM only
 
-#### 🔹 Module 4: Secure Vault Export (Lead Responsibility)
+Install dependencies:
 
-* Design and implement the **secure export/import protocol**.
-* Implement Diffie-Hellman key exchange:
+```bash
+pip install -r requirements.txt
+```
 
-  * Generate DH key pairs
-  * Compute shared secret
-* Derive session key using SHA-256 from shared secret.
-* Encrypt decrypted vault using session key before transfer.
-* Decrypt received vault using session key on recipient side.
-* Integrate signature verification during key exchange and data transfer.
-* Ensure protocol aborts on any verification failure.
+## Run
 
----
+Start the interactive CLI:
 
-## 2. Mostafa Yasser — Cryptography Core (Module 1 + Support in 4)
+```bash
+python main.py
+```
 
-### Responsibilities:
+The CLI supports:
 
-#### 🔹 Module 1: ElGamal Implementation (From Scratch)
+- Add credential
+- Get credential
+- List credentials
+- Update credential
+- Delete credential
+- Verify vault signature
+- Sign current vault
+- Initialize signature keys
+- Create receive session
+- Export vault securely
+- Import vault securely
 
-* Generate ElGamal key pair (public/private).
-* Implement:
+## Demo Workflow
 
-  * Modular exponentiation
-  * Modular inverse
-  * Signature generation (r, s)
-  * Signature verification
-* Ensure secure private key storage and public key export.
+Use this sequence to demonstrate the required Part 1 workflow.
 
-#### 🔹 Support in Module 4:
+1. Initialize Alice:
 
-* Provide reusable cryptographic functions:
+```text
+8. Initialize signature keys
+Owner username: alice
+Master password: alice-password
+```
 
-  * `sign(hash)`
-  * `verify(hash, signature, public_key)`
-* Assist in signing and verifying Diffie-Hellman public keys during exchange.
+2. Initialize Bob:
 
----
+```text
+8. Initialize signature keys
+Owner username: bob
+Master password: bob-password
+```
 
-## 3. Adam — Vault & Data Management (Module 2)
+3. Store a credential for Alice:
 
-### Responsibilities:
+```text
+1. Add credential
+Owner username: alice
+Master password: alice-password
+Website: example.com
+Username: alice@example.com
+Password: example-secret
+```
 
-#### 🔹 Module 2: Vault Encryption & Credential Management
+4. Verify Alice's vault signature:
 
-* Implement AES-GCM encryption/decryption of the vault.
-* Derive AES key using SHA-256 of master password.
-* Design and maintain JSON structure for vault storage.
-* Implement credential operations:
+```text
+6. Verify vault signature
+Owner username: alice
+```
 
-  * Add
-  * Retrieve
-  * Update
-  * Delete
-* Ensure vault is always encrypted at rest.
-* Ensure decrypted data exists only in memory during operations.
+Expected result:
 
----
+```text
+Vault signature is valid.
+```
 
-## 4. Integration & Coordination Requirements (All Members)
+5. Retrieve Alice's credential:
 
-* Agree on unified data formats:
+```text
+2. Get credential
+Owner username: alice
+Master password: alice-password
+Website: example.com
+```
 
-  * Vault JSON structure
-  * Signature format
-  * Key formats
+6. Create Bob's receive session:
 
-* Define clear function interfaces:
+```text
+9. Create receive session
+Receiver username: bob
+Receiver master password: bob-password
+```
 
-  * Signing and verification APIs
-  * Encryption/decryption functions
+7. Export Alice's vault to Bob:
 
-* Perform incremental integration:
+```text
+10. Export vault securely
+Sender username: alice
+Receiver username: bob
+Sender master password: alice-password
+Export output path [export/vault_export.json]:
+```
 
-  1. Vault system (Module 2)
-  2. Signature integration (Module 3)
-  3. Key management (Module 1)
-  4. Secure export/import (Module 4)
+8. Import the vault as Bob:
 
-* Conduct joint testing for full workflow:
+```text
+11. Import vault securely
+Receiver username: bob
+Receiver master password: bob-password
+Export input path [export/vault_export.json]:
+```
 
-  * Setup → Store → Sign → Verify → Export → Import
+9. Retrieve the imported credential as Bob:
 
----
+```text
+2. Get credential
+Owner username: bob
+Master password: bob-password
+Website: example.com
+```
 
-## Objective
+## Project Structure
 
-This division ensures:
+```text
+crypto/
+  aes_utils.py          AES-GCM encryption/decryption
+  diffie_hellman.py     From-scratch DH key generation/shared secret
+  elgamal.py            From-scratch ElGamal keygen/sign/verify
+  hash_utils.py         SHA-256 key derivation
+  math_utils.py         Extended Euclidean algorithm/modular inverse
 
-* Balanced workload across team members
-* Efficient use of strengths (cryptography, security, system design)
-* Smooth integration between modules
-* Strong contributions aligned with cybersecurity-focused CVs
+vault/
+  credential_manager.py Add/get/list/update/delete operations
+  signature_format.py   Canonical JSON and signature format helpers
+  signature_manager.py  Vault signing and verification integration
+  vault_manager.py      Per-user encrypted vault storage
 
----
+export/
+  export_manager.py     Signed DH exchange and vault export/import
+
+main.py                 Interactive CLI
+config.json             Shared public ElGamal/DH parameters
+```
+
+## Storage Layout
+
+Each user has separate vault data by default:
+
+```text
+data/users/<username>/vault.json
+```
+
+Each encrypted vault contains:
+
+- AES-GCM nonce
+- AES-GCM ciphertext
+- AES-GCM authentication tag
+- ElGamal signature over the encrypted vault payload
+
+The plaintext credential list is never written directly to disk.
+
+ElGamal key files are stored as:
+
+```text
+vault/<username>_private.key
+export/<username>_public.key
+```
+
+New private key files are encrypted with AES-256-GCM using a SHA-256 key derived from the user's master password. Public keys are intentionally shareable.
+
+## Cryptographic Design
+
+### AES-GCM Vault Encryption
+
+The vault data key is:
+
+```text
+SHA-256(master_password)
+```
+
+The derived 32-byte key is used with `AES.new(key, AES.MODE_GCM)`. AES-GCM provides confidentiality and an authentication tag. A wrong master password or modified ciphertext causes decryption to fail.
+
+### ElGamal Digital Signatures
+
+ElGamal key generation, signing, and verification are implemented from scratch in `crypto/elgamal.py`.
+
+The vault signature is computed over a canonical JSON serialization of the encrypted vault payload. The signature excludes the signature field itself, so whitespace and JSON key ordering do not affect verification.
+
+Every credential modification re-encrypts and re-signs the vault. Every vault access verifies the signature before decrypting or displaying credentials.
+
+### Diffie-Hellman Export
+
+Diffie-Hellman key generation and shared-secret computation are implemented from scratch in `crypto/diffie_hellman.py`.
+
+The export protocol uses ephemeral DH keys for each transfer. DH public keys are signed with each user's long-term ElGamal private key. Import/export aborts if any DH signature or payload signature verification fails.
+
+The session key is:
+
+```text
+SHA-256(str(shared_secret))
+```
+
+The sender decrypts the local vault in memory, encrypts the credential data with the DH-derived session key, signs the export payload, and writes the export package. The receiver verifies the sender signature, decrypts with the same session key, re-encrypts with the receiver's master password, and signs the new local vault with the receiver's ElGamal key.
+
+## Tamper Detection
+
+Manual edits to the encrypted vault payload should make signature verification fail before credentials are shown. Manual edits to ciphertext, nonce, or tag should also make AES-GCM decryption fail.
+
+## Tests
+
+Run the included unit tests:
+
+```bash
+python -m unittest test_module1.py test_module3.py
+```
+
+The tests cover:
+
+- ElGamal signing and verification
+- Rejection of tampered hashes
+- Vault signature verification
+- Rejection of tampered vault payloads
+- Rejection of unsigned vaults
+
+## Notes and Challenges
+
+- AES and SHA-256 are imported because the project allows ready-made implementations for them.
+- ElGamal and Diffie-Hellman are implemented directly with modular arithmetic and Python's built-in `pow(base, exp, mod)`.
+- Canonical JSON is used for stable signing and verification.
+- Private keys need the master password for new encrypted key files. Older plaintext key files are still readable for compatibility, but final demos should regenerate keys with the current CLI.
+- The submitted `config.json` contains shared public parameters used by both ElGamal and DH.
