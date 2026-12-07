@@ -1,244 +1,84 @@
 # Secure Password Manager
 
-Part 1 of the CMPS426 Security Course Project.
+A command-line password vault built on cryptography implemented from scratch. Credentials are encrypted with AES-GCM, the vault is signed with a hand-rolled **ElGamal** signature over a canonical JSON payload, and vaults can be transferred between users over a **signed Diffie-Hellman** key exchange that aborts on any verification failure.
 
-This project is a command-line password manager that stores encrypted credentials, signs vault contents with ElGamal digital signatures, verifies vault integrity before access, and supports secure export/import between users using a signed Diffie-Hellman key exchange.
+The point of the project was not to build a better password manager. It was to implement the primitives rather than call them, and to make tampering provably detectable.
 
-## Requirements
+> **Demo:** _add a terminal GIF here showing a vault being signed, verified, tampered with, and rejected._
 
-- Python 3.10+
-- PyCryptodome for AES-GCM only
+---
 
-Install dependencies:
+## What it does
+
+**Integrity you can prove, not assume.** The vault is serialised to a canonical JSON form, hashed with SHA-256, and signed with ElGamal. Any single-bit change anywhere in the vault — a modified password, a reordered entry, an injected record — produces a different hash, fails verification, and blocks access. Canonicalisation matters here: without a deterministic serialisation, re-saving an unchanged vault would produce a different byte sequence and break its own signature.
+
+**Secure transfer between users.** Exporting a vault from Alice to Bob runs a Diffie-Hellman exchange to derive a shared secret, with the exchanged public keys signed so Bob can confirm the vault actually came from Alice rather than from someone sitting in the middle. A SHA-256 derivation turns the shared secret into a session key, which encrypts the vault for transfer. Bob verifies before importing anything, and the protocol aborts outright on any failed check rather than degrading to an unverified path.
+
+**Encrypted at rest, decrypted only in memory.** The master password never touches disk. It derives the AES-GCM key at runtime; the vault stores only ciphertext and the signature.
+
+## Design
+
+```
+crypto/
+  elgamal.py          keygen / sign / verify, from scratch
+  diffie_hellman.py   key generation and shared-secret derivation
+  math_utils.py       extended Euclidean algorithm, modular inverse
+  aes_utils.py        AES-GCM wrapper
+  hash_utils.py       SHA-256 key derivation
+
+vault/
+  credential_manager.py   add / get / list / update / delete
+  signature_manager.py    vault signing and verification
+  signature_format.py     canonical JSON + signature encoding
+  vault_manager.py        vault load / persist
+
+export/
+  export_manager.py       signed DH session, secure export/import
+```
+
+PyCryptodome is used for AES-GCM only. ElGamal, Diffie-Hellman, the modular inverse and the key derivation are all implemented directly.
+
+## Stack
+
+Python 3.10+ · PyCryptodome (AES-GCM only)
+
+## Running it
 
 ```bash
 pip install -r requirements.txt
+python main.py     # interactive CLI
+python ui.py       # desktop UI
 ```
 
-## Run
+### Demo workflow
 
-Start the interactive CLI:
+1. Initialise signature keys for `alice`, then for `bob` (option 8).
+2. Add a credential to Alice's vault (option 1).
+3. Verify Alice's vault signature (option 6) → `Vault signature is valid.`
+4. Create Bob's receive session (option 9).
+5. Export Alice's vault to Bob (option 10), then import it as Bob (option 11).
+6. Retrieve the credential as Bob (option 2).
 
-```bash
-python main.py
-```
+To watch the integrity check do its job, edit a single character inside `data/vault.json` by hand between steps 2 and 3, then run the verification again.
 
-Or open the simple desktop UI:
+## My contribution
 
-```bash
-python ui.py
-```
+Four-person team project for a university security course. The work was split by module; **mine were Modules 3 and 4**, with Module 4 as lead responsibility.
 
-The CLI supports:
+**Module 3 — signature integration.** Computing the SHA-256 hash of the vault contents, defining and standardising the signed data format, wiring the ElGamal signing routine in so the vault is re-signed after every modification, verifying the signature before any vault access is granted, and handling the failure path — detecting tampering and alerting the user rather than failing open.
 
-- Add credential
-- Get credential
-- List credentials
-- Update credential
-- Delete credential
-- Verify vault signature
-- Sign current vault
-- Initialize signature keys
-- Create receive session
-- Export vault securely
-- Import vault securely
+**Module 4 — the secure export protocol (lead).** Designing and implementing the end-to-end export/import protocol: generating the Diffie-Hellman key pairs, computing the shared secret, deriving the session key from it with SHA-256, encrypting the vault for transfer and decrypting it on the recipient side, folding signature verification into the key exchange itself, and ensuring the protocol aborts cleanly on any verification failure instead of continuing with an unauthenticated key.
 
-## Demo Workflow
+Not my work: the from-scratch ElGamal implementation (Module 1) and the AES-GCM vault and credential operations (Module 2) were built by teammates. I consumed Module 1's `sign` / `verify` interface and Module 2's vault structure, and a fair amount of Module 3 was agreeing those interfaces across three people's code.
 
-Use this sequence to demonstrate the required Part 1 workflow.
+## Cryptanalysis challenges
 
-1. Initialize Alice:
+The same course included a set of CTF challenges, solved and written up across the team. **Mine was the CBC padding-oracle attack.**
 
-```text
-8. Initialize signature keys
-Owner username: alice
-Master password: alice-password
-```
+It recovers an encrypted secret from a live endpoint with no key, using nothing but the server's ability to distinguish valid padding from invalid. Working from byte position 15 down to 0, the attack modifies the preceding ciphertext block and submits it to the oracle, trying all 256 values per position until the padding validates — at which point `intermediate[i] = guess XOR padding_value`, and the plaintext follows from `plaintext[i] = intermediate[i] XOR original_previous[i]`, because CBC decryption XORs the AES output with the previous ciphertext block. Repeat per block until the whole plaintext falls out.
 
-2. Initialize Bob:
+Implemented in Python against the live `/oracle` endpoint. It is the cleanest practical demonstration of why a padding error and an authentication error must be indistinguishable to an attacker.
 
-```text
-8. Initialize signature keys
-Owner username: bob
-Master password: bob-password
-```
+## Limitations
 
-3. Store a credential for Alice:
-
-```text
-1. Add credential
-Owner username: alice
-Master password: alice-password
-Website: example.com
-Username: alice@example.com
-Password: example-secret
-```
-
-4. Verify Alice's vault signature:
-
-```text
-6. Verify vault signature
-Owner username: alice
-```
-
-Expected result:
-
-```text
-Vault signature is valid.
-```
-
-5. Retrieve Alice's credential:
-
-```text
-2. Get credential
-Owner username: alice
-Master password: alice-password
-Website: example.com
-```
-
-6. Create Bob's receive session:
-
-```text
-9. Create receive session
-Receiver username: bob
-Receiver master password: bob-password
-```
-
-7. Export Alice's vault to Bob:
-
-```text
-10. Export vault securely
-Sender username: alice
-Receiver username: bob
-Sender master password: alice-password
-Export output path [export/vault_export.json]:
-```
-
-8. Import the vault as Bob:
-
-```text
-11. Import vault securely
-Receiver username: bob
-Receiver master password: bob-password
-Export input path [export/vault_export.json]:
-```
-
-9. Retrieve the imported credential as Bob:
-
-```text
-2. Get credential
-Owner username: bob
-Master password: bob-password
-Website: example.com
-```
-
-## Project Structure
-
-```text
-crypto/
-  aes_utils.py          AES-GCM encryption/decryption
-  diffie_hellman.py     From-scratch DH key generation/shared secret
-  elgamal.py            From-scratch ElGamal keygen/sign/verify
-  hash_utils.py         SHA-256 key derivation
-  math_utils.py         Extended Euclidean algorithm/modular inverse
-
-vault/
-  credential_manager.py Add/get/list/update/delete operations
-  signature_format.py   Canonical JSON and signature format helpers
-  signature_manager.py  Vault signing and verification integration
-  vault_manager.py      Per-user encrypted vault storage
-
-export/
-  export_manager.py     Signed DH exchange and vault export/import
-
-main.py                 Interactive CLI
-config.json             Shared public ElGamal/DH parameters
-```
-
-## Storage Layout
-
-Each user has separate vault data by default:
-
-```text
-data/users/<username>/vault.json
-```
-
-Each encrypted vault contains:
-
-- AES-GCM nonce
-- AES-GCM ciphertext
-- AES-GCM authentication tag
-- ElGamal signature over the encrypted vault payload
-
-The plaintext credential list is never written directly to disk.
-
-ElGamal key files are stored as:
-
-```text
-vault/<username>_private.key
-export/<username>_public.key
-```
-
-New private key files are encrypted with AES-256-GCM using a SHA-256 key derived from the user's master password. Public keys are intentionally shareable.
-
-## Cryptographic Design
-
-### AES-GCM Vault Encryption
-
-The vault data key is:
-
-```text
-SHA-256(master_password)
-```
-
-The derived 32-byte key is used with `AES.new(key, AES.MODE_GCM)`. AES-GCM provides confidentiality and an authentication tag. A wrong master password or modified ciphertext causes decryption to fail.
-
-### ElGamal Digital Signatures
-
-ElGamal key generation, signing, and verification are implemented from scratch in `crypto/elgamal.py`.
-
-The vault signature is computed over a canonical JSON serialization of the encrypted vault payload. The signature excludes the signature field itself, so whitespace and JSON key ordering do not affect verification.
-
-Every credential modification re-encrypts and re-signs the vault. Every vault access verifies the signature before decrypting or displaying credentials.
-
-### Diffie-Hellman Export
-
-Diffie-Hellman key generation and shared-secret computation are implemented from scratch in `crypto/diffie_hellman.py`.
-
-The export protocol uses ephemeral DH keys for each transfer. DH public keys are signed with each user's long-term ElGamal private key. Import/export aborts if any DH signature or payload signature verification fails.
-
-The session key is:
-
-```text
-SHA-256(str(shared_secret))
-```
-
-The sender decrypts the local vault in memory, encrypts the credential data with the DH-derived session key, signs the export payload, and writes the export package. The receiver verifies the sender signature, decrypts with the same session key, re-encrypts with the receiver's master password, and signs the new local vault with the receiver's ElGamal key.
-
-## Tamper Detection
-
-Manual edits to the encrypted vault payload should make signature verification fail before credentials are shown. Manual edits to ciphertext, nonce, or tag should also make AES-GCM decryption fail.
-
-## Tests
-
-Run the included unit tests:
-
-```bash
-python -m unittest test_module1.py test_module3.py
-```
-
-The tests cover:
-
-- ElGamal signing and verification
-- Rejection of tampered hashes
-- Vault signature verification
-- Rejection of tampered vault payloads
-- Rejection of unsigned vaults
-
-## Notes and Challenges
-
-- AES and SHA-256 are imported because the project allows ready-made implementations for them.
-- ElGamal and Diffie-Hellman are implemented directly with modular arithmetic and Python's built-in `pow(base, exp, mod)`.
-- Canonical JSON is used for stable signing and verification.
-- Private keys need the master password for new encrypted key files. Older plaintext key files are still readable for compatibility, but final demos should regenerate keys with the current CLI.
-- The submitted `config.json` contains shared public parameters used by both ElGamal and DH.
+This is a coursework implementation and **should not be used to store real credentials.** Hand-rolled cryptography is the textbook example of what not to ship: the implementations here are written for correctness and clarity, not constant time, and they have not been audited for side channels. Building the primitives was the point of the exercise, not a recommendation.
